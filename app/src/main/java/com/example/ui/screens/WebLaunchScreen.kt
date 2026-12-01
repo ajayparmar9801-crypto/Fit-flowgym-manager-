@@ -2,7 +2,10 @@ package com.example.ui.screens
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.net.Uri
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -54,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -477,9 +481,13 @@ fun WebLaunchScreen(
                             )
                         }
                     }
+                    val normalizedBase = domainUrl.trim()
+                        .ifEmpty { "https://ironpulse.fit" }
+                        .let { if (it.startsWith("http://")) it.replaceFirst("http://", "https://") else if (!it.startsWith("https://")) "https://$it" else it }
+                        .trimEnd('/') + "/"
                     LocalHtmlPreviewWebView(
                         htmlContent = previewFile.content,
-                        baseUrl = "$domainUrl/",
+                        baseUrl = normalizedBase,
                         onNavigatePage = { key -> previewFileKey = key },
                         modifier = Modifier
                             .fillMaxSize()
@@ -599,6 +607,9 @@ private fun LocalHtmlPreviewWebView(
     onNavigatePage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val currentNavigate by rememberUpdatedState(onNavigatePage)
+    val currentBaseUrl by rememberUpdatedState(baseUrl)
+
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -610,19 +621,67 @@ private fun LocalHtmlPreviewWebView(
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val url = request?.url?.toString().orEmpty()
+                        val cleanUrl = url.substringBefore("?")
+                        val normalizedRoot = currentBaseUrl.trimEnd('/')
                         return when {
-                            url.endsWith("404.html") -> { onNavigatePage("404"); true }
-                            url.endsWith("privacy.html") -> { onNavigatePage("privacy"); true }
-                            url.endsWith("terms.html") -> { onNavigatePage("terms"); true }
-                            url.endsWith("index.html") -> { onNavigatePage("index"); true }
-                            else -> false
+                            url.startsWith("mailto:") -> {
+                                try {
+                                    ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(url)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    })
+                                } catch (_: Exception) {
+                                }
+                                true
+                            }
+                            url.contains("#") && (url.startsWith(currentBaseUrl) || url.startsWith("about:")) -> false
+                            cleanUrl.endsWith("/privacy.html") || cleanUrl.endsWith("privacy.html") -> {
+                                currentNavigate("privacy"); true
+                            }
+                            cleanUrl.endsWith("/terms.html") || cleanUrl.endsWith("terms.html") -> {
+                                currentNavigate("terms"); true
+                            }
+                            cleanUrl.endsWith("/404.html") || cleanUrl.endsWith("404.html") -> {
+                                currentNavigate("404"); true
+                            }
+                            cleanUrl.endsWith("/index.html") || cleanUrl.endsWith("index.html") ||
+                                cleanUrl == currentBaseUrl || cleanUrl == normalizedRoot -> {
+                                currentNavigate("index"); true
+                            }
+                            url.startsWith(currentBaseUrl) -> {
+                                currentNavigate("404"); true
+                            }
+                            else -> true
+                        }
+                    }
+
+                    override fun onReceivedHttpError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        errorResponse: WebResourceResponse?
+                    ) {
+                        if (request?.isForMainFrame == true && errorResponse?.statusCode == 404) {
+                            currentNavigate("404")
+                        }
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        error: WebResourceError?
+                    ) {
+                        if (request?.isForMainFrame == true) {
+                            currentNavigate("404")
                         }
                     }
                 }
             }
         },
         update = { webView ->
-            webView.loadDataWithBaseURL(baseUrl, htmlContent, "text/html", "UTF-8", null)
+            val signature = "$baseUrl::${htmlContent.hashCode()}"
+            if (webView.tag != signature) {
+                webView.tag = signature
+                webView.loadDataWithBaseURL(baseUrl, htmlContent, "text/html", "UTF-8", null)
+            }
         }
     )
 }

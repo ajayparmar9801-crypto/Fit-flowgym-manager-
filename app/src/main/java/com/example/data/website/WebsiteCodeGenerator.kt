@@ -490,7 +490,6 @@ object WebsiteCodeGenerator {
       <div class="nav-links">
         <a href="privacy.html">Privacy Policy</a>
         <a href="terms.html">Terms &amp; Conditions</a>
-        <a href="404.html">404 Test</a>
         <a href="mailto:$eEmail">$eEmail</a>
       </div>
     </div>

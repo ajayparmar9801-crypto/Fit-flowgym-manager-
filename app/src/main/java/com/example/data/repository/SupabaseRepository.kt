@@ -54,11 +54,15 @@ class SupabaseRepository(
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    Result.success("Supabase PostgREST connected")
-                } else {
-                    val body = resp.body?.string().orEmpty()
-                    Result.failure(IllegalStateException("Supabase HTTP ${resp.code}: ${body.take(140)}"))
+                when {
+                    resp.isSuccessful -> Result.success("Supabase PostgREST connected")
+                    resp.code == 404 -> Result.failure(
+                        IllegalStateException("Supabase table 'members' not found (404). Open Settings → Copy PostgreSQL Schema and run it in Supabase SQL Editor.")
+                    )
+                    else -> {
+                        val body = resp.body?.string().orEmpty()
+                        Result.failure(IllegalStateException("Supabase HTTP ${resp.code}: ${body.take(140)}"))
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -209,6 +213,9 @@ class SupabaseRepository(
             .build()
 
         client.newCall(req).execute().use { resp ->
+            if (resp.code == 404) {
+                throw IllegalStateException("Supabase table '$table' not found (404). Copy & run the PostgreSQL schema from Gym Settings first.")
+            }
             if (!resp.isSuccessful) {
                 val raw = resp.body?.string().orEmpty()
                 throw IllegalStateException("Supabase table '$table' upsert failed (${resp.code}): ${raw.take(180)}")

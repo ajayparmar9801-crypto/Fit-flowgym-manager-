@@ -71,8 +71,12 @@ class GoogleSheetsRepository(
             val (sheetId, sheetUrl) = if (existingSheetId.isBlank()) {
                 createSpreadsheet(accessToken, gymName)
             } else {
-                ensureSheetTabsExist(accessToken, existingSheetId)
-                existingSheetId to "https://docs.google.com/spreadsheets/d/$existingSheetId"
+                val exists = ensureSheetTabsExistOrCheckMissing(accessToken, existingSheetId)
+                if (exists) {
+                    existingSheetId to "https://docs.google.com/spreadsheets/d/$existingSheetId"
+                } else {
+                    createSpreadsheet(accessToken, gymName)
+                }
             }
 
             val membersRows = buildList {
@@ -236,7 +240,7 @@ class GoogleSheetsRepository(
                 ?: titles.firstOrNull()
                 ?: "Members"
 
-            val encodedRange = URLEncoder.encode("'$chosenTab'!A1:M500", "UTF-8")
+            val encodedRange = URLEncoder.encode("'$chosenTab'!A1:M500", "UTF-8").replace("+", "%20")
             val getReq = Request.Builder()
                 .url("https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId/values/$encodedRange")
                 .header("Authorization", "Bearer $accessToken")
@@ -246,6 +250,9 @@ class GoogleSheetsRepository(
             val rawRows = mutableListOf<List<String>>()
             client.newCall(getReq).execute().use { resp ->
                 val raw = resp.body?.string().orEmpty()
+                if (resp.code == 404) {
+                    throw IllegalStateException("Google Sheet or tab '$chosenTab' not found (404). Check the Sheet URL/ID or tap 'Push 6 Tabs' to create a fresh sheet.")
+                }
                 if (!resp.isSuccessful) {
                     throw IllegalStateException("Google Sheets read failed (${resp.code}): $raw")
                 }
@@ -281,6 +288,9 @@ class GoogleSheetsRepository(
         val titles = mutableListOf<String>()
         client.newCall(getReq).execute().use { resp ->
             val raw = resp.body?.string().orEmpty()
+            if (resp.code == 404) {
+                throw IllegalStateException("Google Sheet not found (404). Verify the Spreadsheet URL/ID is shared with your signed-in Google account.")
+            }
             if (!resp.isSuccessful) {
                 throw IllegalStateException("Google Sheets lookup failed (${resp.code}): $raw")
             }
@@ -324,7 +334,7 @@ class GoogleSheetsRepository(
         }
     }
 
-    private fun ensureSheetTabsExist(accessToken: String, spreadsheetId: String) {
+    private fun ensureSheetTabsExistOrCheckMissing(accessToken: String, spreadsheetId: String): Boolean {
         val getReq = Request.Builder()
             .url("https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId?fields=sheets.properties.title")
             .header("Authorization", "Bearer $accessToken")
@@ -334,6 +344,9 @@ class GoogleSheetsRepository(
         val existingTitles = mutableSetOf<String>()
         client.newCall(getReq).execute().use { resp ->
             val raw = resp.body?.string().orEmpty()
+            if (resp.code == 404) {
+                return false
+            }
             if (!resp.isSuccessful) {
                 throw IllegalStateException("Google Sheets lookup failed (${resp.code}): $raw")
             }
@@ -366,6 +379,7 @@ class GoogleSheetsRepository(
                 }
             }
         }
+        return true
     }
 
     private fun clearAndBatchWrite(
