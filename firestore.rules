@@ -1,0 +1,470 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidGymAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.gymName is string && data.gymName.size() >= 1 && data.gymName.size() <= 80 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 120 &&
+             data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 6 &&
+             data.autoBillingReminders is bool &&
+             data.autoExpiryEmails is bool &&
+             data.ownerTransactionAlerts is bool &&
+             data.monthlyTargetCents is int && data.monthlyTargetCents >= 0 && data.monthlyTargetCents <= 1000000000 &&
+             (!('gymCapacity' in data) || (data.gymCapacity is int && data.gymCapacity >= 1 && data.gymCapacity <= 5000)) &&
+             (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 80)) &&
+             (!('googleSheetId' in data) || (data.googleSheetId is string && data.googleSheetId.size() <= 128)) &&
+             (!('googleSheetUrl' in data) || (data.googleSheetUrl is string && data.googleSheetUrl.size() <= 260)) &&
+             (!('supabaseSyncedAtMs' in data) || (data.supabaseSyncedAtMs is int && data.supabaseSyncedAtMs >= 0)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGymMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 60 &&
+             data.monthlyFeeCents is int && data.monthlyFeeCents >= 0 && data.monthlyFeeCents <= 10000000 &&
+             data.memberStatus in ['ACTIVE', 'EXPIRING_SOON', 'OVERDUE', 'PAUSED'] &&
+             data.paymentStatus in ['PAID', 'PENDING', 'OVERDUE'] &&
+             data.fitnessGoal is string && data.fitnessGoal.size() >= 2 && data.fitnessGoal.size() <= 60 &&
+             data.expiryEpochMs is int && data.expiryEpochMs >= 0 &&
+             data.lastPaymentEpochMs is int && data.lastPaymentEpochMs >= 0 &&
+             data.workoutsCompleted is int && data.workoutsCompleted >= 0 && data.workoutsCompleted <= 10000 &&
+             data.weeklyGoal is int && data.weeklyGoal >= 1 && data.weeklyGoal <= 14 &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             (data.weightKg is float || data.weightKg is int) && data.weightKg >= 20 && data.weightKg <= 400 &&
+             data.notes is string && data.notes.size() <= 400 &&
+             data.lastFollowUpSummary is string && data.lastFollowUpSummary.size() <= 200 &&
+             (!('assignedTrainerId' in data) || (data.assignedTrainerId is string && data.assignedTrainerId.size() <= 128)) &&
+             (!('assignedTrainerName' in data) || (data.assignedTrainerName is string && data.assignedTrainerName.size() <= 80)) &&
+             (!('qrToken' in data) || (data.qrToken is string && data.qrToken.size() <= 128)) &&
+             (!('checkedIn' in data) || data.checkedIn is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAttendance(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.memberId) &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             data.action in ['CHECK_IN', 'CHECK_OUT'] &&
+             data.method in ['QR_SCAN', 'MANUAL_TOGGLE'] &&
+             data.crowdAfter is int && data.crowdAfter >= 0 && data.crowdAfter <= 5000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProgressEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.memberId is string && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             (data.weightKg is float || data.weightKg is int) && data.weightKg >= 20 && data.weightKg <= 400 &&
+             (data.heightCm is float || data.heightCm is int) && data.heightCm >= 100 && data.heightCm <= 250 &&
+             (data.bmi is float || data.bmi is int) && data.bmi >= 8 && data.bmi <= 80 &&
+             (data.waistCm is float || data.waistCm is int) && data.waistCm >= 0 && data.waistCm <= 250 &&
+             (data.chestCm is float || data.chestCm is int) && data.chestCm >= 0 && data.chestCm <= 250 &&
+             (data.hipsCm is float || data.hipsCm is int) && data.hipsCm >= 0 && data.hipsCm <= 250 &&
+             (data.armCm is float || data.armCm is int) && data.armCm >= 0 && data.armCm <= 120 &&
+             (data.waterLiters is float || data.waterLiters is int) && data.waterLiters >= 0 && data.waterLiters <= 15 &&
+             data.stepsCount is int && data.stepsCount >= 0 && data.stepsCount <= 200000 &&
+             data.weekLabel is string && data.weekLabel.size() >= 1 && data.weekLabel.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTrainer(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+             data.specialty is string && data.specialty.size() >= 2 && data.specialty.size() <= 80 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.scheduleSummary is string && data.scheduleSummary.size() >= 2 && data.scheduleSummary.size() <= 160 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.memberId) &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             data.memberEmail is string && data.memberEmail.size() >= 3 && data.memberEmail.size() <= 120 &&
+             data.amountCents is int && data.amountCents >= 1 && data.amountCents <= 10000000 &&
+             data.paymentMethod in ['CARD', 'UPI', 'BANK_TRANSFER', 'CASH'] &&
+             data.txStatus in ['PAID', 'PENDING', 'FAILED'] &&
+             data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 64 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 160 &&
+             data.ownerNotified is bool &&
+             data.reminderSent is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkoutRoutine(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.fitnessGoal is string && data.fitnessGoal.size() >= 2 && data.fitnessGoal.size() <= 60 &&
+             data.difficulty is string && data.difficulty.size() >= 2 && data.difficulty.size() <= 30 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+             data.targetMuscles is string && data.targetMuscles.size() >= 2 && data.targetMuscles.size() <= 100 &&
+             data.estimatedCalories is int && data.estimatedCalories >= 10 && data.estimatedCalories <= 3000 &&
+             data.memberId is string && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() <= 80 &&
+             data.coachTip is string && data.coachTip.size() <= 400 &&
+             data.exercises is list && data.exercises.size() <= 20 &&
+             (data.exercises.size() == 0 || data.exercises[0] is map) &&
+             data.completedSessions is int && data.completedSessions >= 0 && data.completedSessions <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNutritionPlan(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.dietGoal is string && data.dietGoal.size() >= 2 && data.dietGoal.size() <= 60 &&
+             data.dietPreference is string && data.dietPreference.size() >= 2 && data.dietPreference.size() <= 60 &&
+             data.dailyCalories is int && data.dailyCalories >= 800 && data.dailyCalories <= 8000 &&
+             data.proteinGrams is int && data.proteinGrams >= 10 && data.proteinGrams <= 600 &&
+             data.carbsGrams is int && data.carbsGrams >= 0 && data.carbsGrams <= 1000 &&
+             data.fatsGrams is int && data.fatsGrams >= 10 && data.fatsGrams <= 400 &&
+             (data.waterLiters is float || data.waterLiters is int) && data.waterLiters >= 0.5 && data.waterLiters <= 10.0 &&
+             (data.hydrationCurrentLiters is float || data.hydrationCurrentLiters is int) && data.hydrationCurrentLiters >= 0.0 && data.hydrationCurrentLiters <= 10.0 &&
+             data.meals is list && data.meals.size() <= 10 &&
+             (data.meals.size() == 0 || data.meals[0] is map) &&
+             data.adherencePercent is int && data.adherencePercent >= 0 && data.adherencePercent <= 100 &&
+             data.memberId is string && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.alertType in ['OWNER_TX_ALERT', 'BILLING_REMINDER', 'EXPIRY_EMAIL', 'STATUS_FOLLOWUP'] &&
+             data.channel in ['IN_APP_PUSH', 'EMAIL_AUTOMATION', 'BILLING_NOTICE'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+             data.recipientEmail is string && data.recipientEmail.size() <= 120 &&
+             data.memberId is string && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() <= 80 &&
+             data.amountCents is int && data.amountCents >= 0 && data.amountCents <= 10000000 &&
+             data.read is bool &&
+             data.dispatched is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'gymName', 'ownerName', 'ownerEmail', 'currencySymbol',
+                         'autoBillingReminders', 'autoExpiryEmails', 'ownerTransactionAlerts',
+                         'monthlyTargetCents', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'gymName', 'ownerName', 'ownerEmail', 'currencySymbol',
+                         'autoBillingReminders', 'autoExpiryEmails', 'ownerTransactionAlerts',
+                         'monthlyTargetCents', 'gymCapacity', 'upiId', 'googleSheetId',
+                         'googleSheetUrl', 'supabaseSyncedAtMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidGymAccount(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidGymAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'gymName', 'ownerName', 'ownerEmail', 'currencySymbol',
+                         'autoBillingReminders', 'autoExpiryEmails', 'ownerTransactionAlerts',
+                         'monthlyTargetCents', 'gymCapacity', 'upiId', 'googleSheetId',
+                         'googleSheetUrl', 'supabaseSyncedAtMs', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /members/{memberId} {
+        allow get: if isOwner(userId) && isValidId(memberId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(memberId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'fullName', 'email', 'phone', 'planName', 'monthlyFeeCents',
+                           'memberStatus', 'paymentStatus', 'fitnessGoal', 'expiryEpochMs',
+                           'lastPaymentEpochMs', 'workoutsCompleted', 'weeklyGoal', 'progressPercent',
+                           'weightKg', 'notes', 'lastFollowUpSummary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'fullName', 'email', 'phone', 'planName', 'monthlyFeeCents',
+                           'memberStatus', 'paymentStatus', 'fitnessGoal', 'expiryEpochMs',
+                           'lastPaymentEpochMs', 'workoutsCompleted', 'weeklyGoal', 'progressPercent',
+                           'weightKg', 'notes', 'lastFollowUpSummary',
+                           'assignedTrainerId', 'assignedTrainerName', 'qrToken', 'checkedIn',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidGymMember(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(memberId) &&
+                         isValidGymMember(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'fullName', 'email', 'phone', 'planName', 'monthlyFeeCents',
+                           'memberStatus', 'paymentStatus', 'fitnessGoal', 'expiryEpochMs',
+                           'lastPaymentEpochMs', 'workoutsCompleted', 'weeklyGoal', 'progressPercent',
+                           'weightKg', 'notes', 'lastFollowUpSummary',
+                           'assignedTrainerId', 'assignedTrainerName', 'qrToken', 'checkedIn',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(memberId);
+      }
+
+      match /attendance/{attendanceId} {
+        allow get: if isOwner(userId) && isValidId(attendanceId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(attendanceId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'memberId', 'memberName', 'action', 'method',
+                           'crowdAfter', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'memberId', 'memberName', 'action', 'method',
+                           'crowdAfter', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAttendance(incoming()) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/members/$(incoming().memberId));
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(attendanceId);
+      }
+
+      match /progress/{progressId} {
+        allow get: if isOwner(userId) && isValidId(progressId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(progressId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'memberId', 'memberName', 'weightKg', 'heightCm', 'bmi',
+                           'waistCm', 'chestCm', 'hipsCm', 'armCm', 'waterLiters',
+                           'stepsCount', 'weekLabel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'memberId', 'memberName', 'weightKg', 'heightCm', 'bmi',
+                           'waistCm', 'chestCm', 'hipsCm', 'armCm', 'waterLiters',
+                           'stepsCount', 'weekLabel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidProgressEntry(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(progressId) &&
+                         isValidProgressEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'weightKg', 'heightCm', 'bmi', 'waistCm', 'chestCm',
+                           'hipsCm', 'armCm', 'waterLiters', 'stepsCount', 'weekLabel', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(progressId);
+      }
+
+      match /trainers/{trainerId} {
+        allow get: if isOwner(userId) && isValidId(trainerId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(trainerId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'fullName', 'specialty', 'phone', 'email',
+                           'scheduleSummary', 'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'fullName', 'specialty', 'phone', 'email',
+                           'scheduleSummary', 'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTrainer(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(trainerId) &&
+                         isValidTrainer(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'fullName', 'specialty', 'phone', 'email',
+                           'scheduleSummary', 'active', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(trainerId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'memberId', 'memberName', 'memberEmail', 'amountCents',
+                           'paymentMethod', 'txStatus', 'referenceCode', 'description',
+                           'ownerNotified', 'reminderSent', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'memberId', 'memberName', 'memberEmail', 'amountCents',
+                           'paymentMethod', 'txStatus', 'referenceCode', 'description',
+                           'ownerNotified', 'reminderSent', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTransaction(incoming()) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/members/$(incoming().memberId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         isValidTransaction(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().memberId == existing().memberId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().txStatus != 'PAID' &&
+                         (
+                           (incoming().txStatus == 'PAID' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'txStatus', 'paymentMethod', 'referenceCode', 'ownerNotified', 'updatedAt'
+                             ])) ||
+                           (incoming().txStatus == existing().txStatus &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'reminderSent', 'ownerNotified', 'updatedAt'
+                             ]))
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(transactionId) && existing().txStatus != 'PAID';
+      }
+
+      match /workoutRoutines/{routineId} {
+        allow get: if isOwner(userId) && isValidId(routineId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(routineId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'fitnessGoal', 'difficulty', 'durationMinutes',
+                           'targetMuscles', 'estimatedCalories', 'memberId', 'memberName',
+                           'coachTip', 'exercises', 'completedSessions', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'fitnessGoal', 'difficulty', 'durationMinutes',
+                           'targetMuscles', 'estimatedCalories', 'memberId', 'memberName',
+                           'coachTip', 'exercises', 'completedSessions', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWorkoutRoutine(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(routineId) &&
+                         isValidWorkoutRoutine(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'exercises', 'completedSessions', 'memberId', 'memberName', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(routineId);
+      }
+
+      match /nutritionPlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'dietGoal', 'dietPreference', 'dailyCalories',
+                           'proteinGrams', 'carbsGrams', 'fatsGrams', 'waterLiters',
+                           'hydrationCurrentLiters', 'meals', 'adherencePercent',
+                           'memberId', 'memberName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'dietGoal', 'dietPreference', 'dailyCalories',
+                           'proteinGrams', 'carbsGrams', 'fatsGrams', 'waterLiters',
+                           'hydrationCurrentLiters', 'meals', 'adherencePercent',
+                           'memberId', 'memberName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidNutritionPlan(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         isValidNutritionPlan(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'hydrationCurrentLiters', 'adherencePercent', 'meals', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'alertType', 'channel', 'title', 'message',
+                           'recipientEmail', 'memberId', 'memberName', 'amountCents',
+                           'read', 'dispatched', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'alertType', 'channel', 'title', 'message',
+                           'recipientEmail', 'memberId', 'memberName', 'amountCents',
+                           'read', 'dispatched', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidNotification(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'read', 'dispatched', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+  }
+}

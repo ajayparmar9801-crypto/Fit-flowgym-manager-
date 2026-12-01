@@ -1,0 +1,6 @@
+{
+  "name": "IronPulse",
+  "description": "Intelligent AI fitness coach, personalized workout & nutrition planner, and full-suite gym membership & finance manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

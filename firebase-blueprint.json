@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "GymAccount": {
+      "title": "GymAccount",
+      "description": "Gym owner profile, capacity, UPI & cloud sync settings, revenue goals, and automation preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the gym owner" },
+        "gymName": { "type": "string", "description": "Display name of the gym or studio" },
+        "ownerName": { "type": "string", "description": "Full name of the gym owner or coach" },
+        "ownerEmail": { "type": "string", "description": "Owner email receiving transaction summaries" },
+        "currencySymbol": { "type": "string", "description": "Currency symbol used in billing views" },
+        "autoBillingReminders": { "type": "boolean", "description": "Whether automated billing reminders are enabled" },
+        "autoExpiryEmails": { "type": "boolean", "description": "Whether automated expiring membership emails are enabled" },
+        "ownerTransactionAlerts": { "type": "boolean", "description": "Whether owner receives a message for every transaction" },
+        "monthlyTargetCents": { "type": "integer", "description": "Monthly revenue target in cents" },
+        "gymCapacity": { "type": "integer", "description": "Maximum gym capacity for Live Crowd Meter" },
+        "upiId": { "type": "string", "description": "Owner UPI ID for WhatsApp payment reminders" },
+        "googleSheetId": { "type": "string", "description": "Linked Google Sheets spreadsheet ID" },
+        "googleSheetUrl": { "type": "string", "description": "Linked Google Sheets spreadsheet URL" },
+        "supabaseSyncedAtMs": { "type": "integer", "description": "Epoch milliseconds of last Supabase sync" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId",
+        "gymName",
+        "ownerName",
+        "ownerEmail",
+        "currencySymbol",
+        "autoBillingReminders",
+        "autoExpiryEmails",
+        "ownerTransactionAlerts",
+        "monthlyTargetCents",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GymMember": {
+      "title": "GymMember",
+      "description": "Active or pending gym member with membership expiry, billing state, QR check-in state, trainer assignment, and progress metrics",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "fullName": { "type": "string", "description": "Member full name" },
+        "email": { "type": "string", "description": "Member email for expiry and billing notifications" },
+        "phone": { "type": "string", "description": "Member phone number" },
+        "planName": { "type": "string", "description": "Membership tier name" },
+        "monthlyFeeCents": { "type": "integer", "description": "Monthly subscription fee in cents" },
+        "memberStatus": { "type": "string", "enum": ["ACTIVE", "EXPIRING_SOON", "OVERDUE", "PAUSED"], "description": "Membership lifecycle status" },
+        "paymentStatus": { "type": "string", "enum": ["PAID", "PENDING", "OVERDUE"], "description": "Current billing payment status" },
+        "fitnessGoal": { "type": "string", "description": "Primary member fitness goal" },
+        "expiryEpochMs": { "type": "integer", "description": "Membership expiration epoch timestamp in milliseconds" },
+        "lastPaymentEpochMs": { "type": "integer", "description": "Last successful payment epoch timestamp in milliseconds" },
+        "workoutsCompleted": { "type": "integer", "description": "Total completed workouts logged" },
+        "weeklyGoal": { "type": "integer", "description": "Target workouts per week" },
+        "progressPercent": { "type": "integer", "description": "Overall fitness milestone completion percent (0-100)" },
+        "weightKg": { "type": "number", "description": "Current body weight in kilograms" },
+        "notes": { "type": "string", "description": "Coach notes or follow-up details" },
+        "lastFollowUpSummary": { "type": "string", "description": "Summary of latest member follow-up or automated alert" },
+        "assignedTrainerId": { "type": "string", "description": "Assigned personal trainer document ID" },
+        "assignedTrainerName": { "type": "string", "description": "Assigned personal trainer name" },
+        "qrToken": { "type": "string", "description": "Unique QR check-in payload token" },
+        "checkedIn": { "type": "boolean", "description": "Whether member is currently checked in on gym floor" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "email",
+        "phone",
+        "planName",
+        "monthlyFeeCents",
+        "memberStatus",
+        "paymentStatus",
+        "fitnessGoal",
+        "expiryEpochMs",
+        "lastPaymentEpochMs",
+        "workoutsCompleted",
+        "weeklyGoal",
+        "progressPercent",
+        "weightKg",
+        "notes",
+        "lastFollowUpSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "QR or front-desk check-in and check-out attendance log",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "memberId": { "type": "string", "description": "Associated GymMember document ID" },
+        "memberName": { "type": "string", "description": "Member name snapshot" },
+        "action": { "type": "string", "enum": ["CHECK_IN", "CHECK_OUT"], "description": "Attendance transition" },
+        "method": { "type": "string", "enum": ["QR_SCAN", "MANUAL_TOGGLE"], "description": "Check-in mechanism" },
+        "crowdAfter": { "type": "integer", "description": "Active checked-in count after this transition" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "memberId", "memberName", "action", "method", "crowdAfter", "createdAt", "updatedAt"]
+    },
+    "BodyProgressEntry": {
+      "title": "BodyProgressEntry",
+      "description": "Weekly body metrics, BMI, measurements, daily water intake, and step count",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "memberId": { "type": "string", "description": "Optional associated member ID" },
+        "memberName": { "type": "string", "description": "Member name or Personal" },
+        "weightKg": { "type": "number", "description": "Body weight in kg" },
+        "heightCm": { "type": "number", "description": "Height in cm" },
+        "bmi": { "type": "number", "description": "Calculated Body Mass Index" },
+        "waistCm": { "type": "number", "description": "Waist circumference in cm" },
+        "chestCm": { "type": "number", "description": "Chest circumference in cm" },
+        "hipsCm": { "type": "number", "description": "Hips circumference in cm" },
+        "armCm": { "type": "number", "description": "Arm circumference in cm" },
+        "waterLiters": { "type": "number", "description": "Daily water intake in liters" },
+        "stepsCount": { "type": "integer", "description": "Daily steps logged" },
+        "weekLabel": { "type": "string", "description": "Short label for weekly entry" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "memberId", "memberName", "weightKg", "heightCm", "bmi",
+        "waistCm", "chestCm", "hipsCm", "armCm", "waterLiters", "stepsCount",
+        "weekLabel", "createdAt", "updatedAt"
+      ]
+    },
+    "Trainer": {
+      "title": "Trainer",
+      "description": "Personal trainer profile, schedule, and active member load",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "fullName": { "type": "string", "description": "Trainer full name" },
+        "specialty": { "type": "string", "description": "Coaching specialty" },
+        "phone": { "type": "string", "description": "Trainer contact phone" },
+        "email": { "type": "string", "description": "Trainer contact email" },
+        "scheduleSummary": { "type": "string", "description": "Weekly shift schedule" },
+        "active": { "type": "boolean", "description": "Whether trainer is currently active" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "fullName", "specialty", "phone", "email", "scheduleSummary", "active", "createdAt", "updatedAt"]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Membership payment or pending billing ledger entry with owner notification tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "memberId": { "type": "string", "description": "Associated GymMember document ID" },
+        "memberName": { "type": "string", "description": "Member name snapshot" },
+        "memberEmail": { "type": "string", "description": "Member email snapshot" },
+        "amountCents": { "type": "integer", "description": "Transaction amount in cents" },
+        "paymentMethod": { "type": "string", "enum": ["CARD", "UPI", "BANK_TRANSFER", "CASH"], "description": "Payment instrument" },
+        "txStatus": { "type": "string", "enum": ["PAID", "PENDING", "FAILED"], "description": "Transaction state" },
+        "referenceCode": { "type": "string", "description": "Payment gateway or receipt reference code" },
+        "description": { "type": "string", "description": "Billing description" },
+        "ownerNotified": { "type": "boolean", "description": "Whether owner transaction alert was generated" },
+        "reminderSent": { "type": "boolean", "description": "Whether a billing reminder was sent" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "memberId", "memberName", "memberEmail", "amountCents",
+        "paymentMethod", "txStatus", "referenceCode", "description",
+        "ownerNotified", "reminderSent", "createdAt", "updatedAt"
+      ]
+    },
+    "WorkoutRoutine": {
+      "title": "WorkoutRoutine",
+      "description": "AI-generated personalized workout routine with structured exercises and completion tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "title": { "type": "string", "description": "Routine title" },
+        "fitnessGoal": { "type": "string", "description": "Target fitness goal" },
+        "difficulty": { "type": "string", "description": "Beginner, Intermediate, or Advanced" },
+        "durationMinutes": { "type": "integer", "description": "Estimated session duration in minutes" },
+        "targetMuscles": { "type": "string", "description": "Primary muscle groups targeted" },
+        "estimatedCalories": { "type": "integer", "description": "Estimated calories burned" },
+        "memberId": { "type": "string", "description": "Optional assigned member ID" },
+        "memberName": { "type": "string", "description": "Optional assigned member name" },
+        "coachTip": { "type": "string", "description": "AI coach insight and progression cue" },
+        "exercises": { "type": "array", "description": "Bounded list of exercise objects" },
+        "completedSessions": { "type": "integer", "description": "Number of times routine has been completed" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "title", "fitnessGoal", "difficulty", "durationMinutes",
+        "targetMuscles", "estimatedCalories", "memberId", "memberName",
+        "coachTip", "exercises", "completedSessions", "createdAt", "updatedAt"
+      ]
+    },
+    "NutritionPlan": {
+      "title": "NutritionPlan",
+      "description": "AI-generated nutritional plan with macro targets, meal schedule, and hydration tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "title": { "type": "string", "description": "Nutrition plan title" },
+        "dietGoal": { "type": "string", "description": "Nutritional objective" },
+        "dietPreference": { "type": "string", "description": "Dietary style" },
+        "dailyCalories": { "type": "integer", "description": "Target daily calorie intake" },
+        "proteinGrams": { "type": "integer", "description": "Target daily protein in grams" },
+        "carbsGrams": { "type": "integer", "description": "Target daily carbohydrates in grams" },
+        "fatsGrams": { "type": "integer", "description": "Target daily fats in grams" },
+        "waterLiters": { "type": "number", "description": "Daily hydration goal in liters" },
+        "hydrationCurrentLiters": { "type": "number", "description": "Logged hydration today in liters" },
+        "meals": { "type": "array", "description": "Bounded list of structured meal items" },
+        "adherencePercent": { "type": "integer", "description": "Nutrition adherence percentage (0-100)" },
+        "memberId": { "type": "string", "description": "Optional assigned member ID" },
+        "memberName": { "type": "string", "description": "Optional assigned member name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "title", "dietGoal", "dietPreference", "dailyCalories",
+        "proteinGrams", "carbsGrams", "fatsGrams", "waterLiters",
+        "hydrationCurrentLiters", "meals", "adherencePercent",
+        "memberId", "memberName", "createdAt", "updatedAt"
+      ]
+    },
+    "GymNotification": {
+      "title": "GymNotification",
+      "description": "Automated owner transaction alert, billing reminder, or expiring membership email log",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "alertType": { "type": "string", "enum": ["OWNER_TX_ALERT", "BILLING_REMINDER", "EXPIRY_EMAIL", "STATUS_FOLLOWUP"], "description": "Category of automated alert" },
+        "channel": { "type": "string", "enum": ["IN_APP_PUSH", "EMAIL_AUTOMATION", "BILLING_NOTICE"], "description": "Delivery channel" },
+        "title": { "type": "string", "description": "Short alert headline" },
+        "message": { "type": "string", "description": "Detailed message body" },
+        "recipientEmail": { "type": "string", "description": "Target email address if applicable" },
+        "memberId": { "type": "string", "description": "Related member ID" },
+        "memberName": { "type": "string", "description": "Related member name" },
+        "amountCents": { "type": "integer", "description": "Associated monetary amount in cents" },
+        "read": { "type": "boolean", "description": "Whether owner has reviewed this alert" },
+        "dispatched": { "type": "boolean", "description": "Whether automated dispatch completed" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "alertType", "channel", "title", "message",
+        "recipientEmail", "memberId", "memberName", "amountCents",
+        "read", "dispatched", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/GymAccount" },
+      "description": "Gym owner profile and automation settings scoped to authenticated user"
+    },
+    "/users/{userId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/GymMember" },
+      "description": "Gym members with membership expiry, payment state, trainer assignment, QR check-in, and workout progress"
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "QR and front-desk attendance check-in/check-out records"
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/BodyProgressEntry" },
+      "description": "Body progress measurements, BMI, water intake, and step logs"
+    },
+    "/users/{userId}/trainers/{trainerId}": {
+      "schema": { "$ref": "#/entities/Trainer" },
+      "description": "Personal trainer profiles and schedules"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Membership payments and pending invoices"
+    },
+    "/users/{userId}/workoutRoutines/{routineId}": {
+      "schema": { "$ref": "#/entities/WorkoutRoutine" },
+      "description": "AI-generated personalized workout routines"
+    },
+    "/users/{userId}/nutritionPlans/{planId}": {
+      "schema": { "$ref": "#/entities/NutritionPlan" },
+      "description": "AI-generated nutritional plans and macro trackers"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/GymNotification" },
+      "description": "Automated owner transaction messages, billing reminders, and expiry email logs"
+    }
+  }
+}

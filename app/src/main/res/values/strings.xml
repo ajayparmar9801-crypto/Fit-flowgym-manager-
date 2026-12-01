@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">IronPulse</string>
+    <string name="tagline_subtitle">AI Fitness Coach &amp; Gym Operations Suite</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_in_headline">Coach Smarter. Run Every Floor.</string>
+    <string name="sign_in_body">Real-time AI workout &amp; nutrition coaching paired with automated gym memberships, billing alerts, and owner transaction messages.</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_coach">AI Coach</string>
+    <string name="nav_nutrition">Portal</string>
+    <string name="nav_members">Members</string>
+    <string name="nav_finances">Finances</string>
+    <string name="cd_qr_code">Gym check-in QR code</string>
+    <string name="cd_whatsapp_reminder">Send WhatsApp payment reminder</string>
+    <string name="notif_channel_transactions">Owner Transaction Alerts</string>
+    <string name="notif_channel_transactions_desc">Instant owner alert for every membership payment and billing reminder</string>
+    <string name="cd_app_logo">IronPulse logo</string>
+    <string name="cd_hero_banner">Gym performance studio banner</string>
+    <string name="cd_ai_coach_banner">AI fitness coach studio banner</string>
+    <string name="cd_nutrition_banner">Athletic nutrition meal bowl</string>
+    <string name="cd_sign_out">Sign out</string>
+    <string name="cd_notifications">Transaction and billing alerts</string>
+    <string name="cd_add_member">Add new gym member</string>
+    <string name="cd_send_email">Send automated expiry email</string>
+    <string name="cd_web_launch">Website builder and 19-fix launch checklist</string>
+    <string name="cd_customer_sheets_ai">Customer Google Sheets and AI Intelligence hub</string>
+</resources>
