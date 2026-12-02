@@ -234,6 +234,7 @@ object WebsiteCodeGenerator {
 
         return listOf(
             GeneratedWebFile("index", "index.html", "HTML / CSS / JS", buildIndexHtml(safeName, safeDomain, safeEmail, safeTagline, safeWebhook)),
+            GeneratedWebFile("vercel", "vercel.json", "JSON", buildVercelJson()),
             GeneratedWebFile("apps_script", "apps-script-sheets.gs", "Apps Script", buildAppsScriptBridge(safeName)),
             GeneratedWebFile("404", "404.html", "HTML", build404Html(safeName, safeDomain)),
             GeneratedWebFile("privacy", "privacy.html", "HTML", buildPrivacyHtml(safeName, safeEmail)),
@@ -713,6 +714,26 @@ function doPost(e) {
   return ContentService
     .createTextOutput(JSON.stringify({ ok: true, id: id }))
     .setMimeType(ContentService.MimeType.JSON);
+}
+    """.trimIndent()
+
+    private fun buildVercelJson(): String = """
+{
+  "${'$'}schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+      ]
+    }
+  ]
 }
     """.trimIndent()
 }

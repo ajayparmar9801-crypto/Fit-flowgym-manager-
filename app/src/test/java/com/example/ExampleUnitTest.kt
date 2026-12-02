@@ -50,6 +50,7 @@ class ExampleUnitTest {
         )
         val fileNames = bundle.map { it.fileName }
         assertTrue(fileNames.contains("index.html"))
+        assertTrue(fileNames.contains("vercel.json"))
         assertTrue(fileNames.contains("apps-script-sheets.gs"))
         assertTrue(fileNames.contains("404.html"))
         assertTrue(fileNames.contains("robots.txt"))
