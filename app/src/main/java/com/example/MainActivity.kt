@@ -259,6 +259,7 @@ private fun MainWorkspace(
     val workoutGenState by viewModel.workoutGenState.collectAsStateWithLifecycle()
     val liveBriefingState by viewModel.liveBriefingState.collectAsStateWithLifecycle()
     val nutritionGenState by viewModel.nutritionGenState.collectAsStateWithLifecycle()
+    val mealScanState by viewModel.mealScanState.collectAsStateWithLifecycle()
     val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
     val isChatStreaming by viewModel.isChatStreaming.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusyAction.collectAsStateWithLifecycle()
@@ -587,6 +588,7 @@ private fun MainWorkspace(
                                 nutritionPlansState = nutritionPlansState,
                                 progressState = progressState,
                                 nutritionGenState = nutritionGenState,
+                                mealScanState = mealScanState,
                                 onGenerateNutritionPlan = { goal, pref, wt, act, member ->
                                     viewModel.generateAndSaveNutritionPlan(goal, pref, wt, act, member)
                                 },
@@ -594,7 +596,11 @@ private fun MainWorkspace(
                                 onUpdateAdherence = { plan, adh -> viewModel.updateNutritionAdherence(plan, adh) },
                                 onDeletePlan = { viewModel.deleteNutritionPlan(it) },
                                 onLogBodyProgress = { viewModel.logBodyProgress(it) },
-                                onDeleteBodyProgress = { viewModel.deleteBodyProgress(it) }
+                                onDeleteBodyProgress = { viewModel.deleteBodyProgress(it) },
+                                onScanMealPhoto = { bmp, goal -> viewModel.scanMealPhoto(bmp, goal) },
+                                onLogScannedMealToPlan = { plan, insight ->
+                                    viewModel.addScannedMealToActivePlan(plan, insight)
+                                }
                             )
                         }
                         composable(ROUTE_MEMBERS) {

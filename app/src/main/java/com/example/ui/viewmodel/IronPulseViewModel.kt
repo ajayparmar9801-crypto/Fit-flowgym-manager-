@@ -1,6 +1,7 @@
 package com.example.ui.viewmodel
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.NotificationHelper
@@ -11,11 +12,13 @@ import com.example.data.model.CoachChatMessage
 import com.example.data.model.GymAccount
 import com.example.data.model.GymMember
 import com.example.data.model.GymNotification
+import com.example.data.model.MealItem
 import com.example.data.model.MemberStatus
 import com.example.data.model.NutritionPlan
 import com.example.data.model.PaymentMethod
 import com.example.data.model.PaymentTransaction
 import com.example.data.model.PortfolioAiReport
+import com.example.data.model.ScannedMealInsight
 import com.example.data.model.Trainer
 import com.example.data.model.TxStatus
 import com.example.data.model.UiState
@@ -116,6 +119,9 @@ class IronPulseViewModel(
 
     private val _nutritionGenState = MutableStateFlow<AiTaskState<NutritionPlan>>(AiTaskState.Idle)
     val nutritionGenState: StateFlow<AiTaskState<NutritionPlan>> = _nutritionGenState.asStateFlow()
+
+    private val _mealScanState = MutableStateFlow<AiTaskState<ScannedMealInsight>>(AiTaskState.Idle)
+    val mealScanState: StateFlow<AiTaskState<ScannedMealInsight>> = _mealScanState.asStateFlow()
 
     private val _chatMessages = MutableStateFlow<List<CoachChatMessage>>(
         listOf(
@@ -368,6 +374,46 @@ class IronPulseViewModel(
     fun deleteNutritionPlan(planId: String) {
         viewModelScope.launch {
             gymRepository.deleteNutritionPlan(planId)
+        }
+    }
+
+    fun scanMealPhoto(bitmap: Bitmap, dietGoal: String) {
+        viewModelScope.launch {
+            _mealScanState.value = AiTaskState.Loading
+            aiCoachRepository.analyzeMealPhoto(bitmap, dietGoal)
+                .onSuccess { insight ->
+                    _mealScanState.value = AiTaskState.Success(insight)
+                }
+                .onFailure { err ->
+                    _mealScanState.value = AiTaskState.Error(err.message ?: "Failed to analyze meal photo")
+                }
+        }
+    }
+
+    fun addScannedMealToActivePlan(plan: NutritionPlan, insight: ScannedMealInsight) {
+        if (plan.id.isBlank()) {
+            _events.tryEmit(UiEvent.Banner("Generate and save a nutrition plan first.", isAlert = true))
+            return
+        }
+        viewModelScope.launch {
+            _isBusyAction.value = true
+            val meal = MealItem(
+                slot = "Scanned Meal",
+                name = insight.dishName.take(100),
+                calories = insight.estimatedCalories.coerceIn(50L, 3000L),
+                proteinGrams = insight.proteinGrams.coerceIn(0L, 300L),
+                carbsGrams = insight.carbsGrams.coerceIn(0L, 400L),
+                fatsGrams = insight.fatsGrams.coerceIn(0L, 200L),
+                notes = "Score ${insight.healthScore}/10 • ${insight.coachTip}".take(200)
+            )
+            gymRepository.appendScannedMealToPlan(plan, meal)
+                .onSuccess {
+                    _events.tryEmit(UiEvent.Banner("Added \"${insight.dishName}\" to ${plan.title}"))
+                }
+                .onFailure { err ->
+                    _events.tryEmit(UiEvent.Banner(err.message ?: "Could not append meal to plan", isAlert = true))
+                }
+            _isBusyAction.value = false
         }
     }
 

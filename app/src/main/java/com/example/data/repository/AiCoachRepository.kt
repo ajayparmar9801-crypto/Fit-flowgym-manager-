@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import android.graphics.Bitmap
 import android.util.Log
 import com.example.data.model.AttendanceRecord
 import com.example.data.model.CustomerAiInsight
@@ -9,6 +10,7 @@ import com.example.data.model.MealItem
 import com.example.data.model.NutritionPlan
 import com.example.data.model.PaymentTransaction
 import com.example.data.model.PortfolioAiReport
+import com.example.data.model.ScannedMealInsight
 import com.example.data.model.TxStatus
 import com.example.data.model.WorkoutExercise
 import com.example.data.model.WorkoutRoutine
@@ -153,6 +155,28 @@ class AiCoachRepository {
                         "Provide crisp, high-signal business recommendations, exact Google Sheets formulas when asked, " +
                         "and ready-to-send customer outreach scripts."
                 )
+            }
+        )
+    }
+
+    private val mealScanSchema = Schema.obj(
+        properties = mapOf(
+            "dishName" to Schema.string(description = "Detected meal or food dish title"),
+            "estimatedCalories" to Schema.integer(description = "Estimated calories in kcal"),
+            "proteinGrams" to Schema.integer(description = "Estimated protein in grams"),
+            "carbsGrams" to Schema.integer(description = "Estimated carbohydrates in grams"),
+            "fatsGrams" to Schema.integer(description = "Estimated dietary fats in grams"),
+            "healthScore" to Schema.integer(description = "Athletic nutrition score from 1 to 10"),
+            "coachTip" to Schema.string(description = "Actionable 1-2 sentence macro optimization tip")
+        )
+    )
+
+    private val mealScanJsonModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.8-flash",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = mealScanSchema
             }
         )
     }
@@ -474,6 +498,58 @@ class AiCoachRepository {
                     emit(sb.toString())
                 }
             }
+        }
+    }
+
+    suspend fun analyzeMealPhoto(
+        bitmap: Bitmap,
+        dietGoal: String
+    ): Result<ScannedMealInsight> {
+        return try {
+            val maxDim = 1024
+            val scaled = if (bitmap.width > maxDim || bitmap.height > maxDim) {
+                val ratio = maxDim.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat()
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * ratio).toInt().coerceAtLeast(1),
+                    (bitmap.height * ratio).toInt().coerceAtLeast(1),
+                    true
+                )
+            } else {
+                bitmap
+            }
+            val response = withTimeout(60_000L) {
+                mealScanJsonModel.generateContent(
+                    content {
+                        image(scaled)
+                        text(
+                            "Estimate the calories, protein, carbs, fats, and an athletic health score (1-10) for this meal photo. " +
+                                "User nutrition goal: $dietGoal. Return structured JSON."
+                        )
+                    }
+                )
+            }
+            val jsonStr = response.text ?: throw IllegalStateException("Vision Meal Scanner returned empty output.")
+            val obj = JSONObject(jsonStr)
+            Result.success(
+                ScannedMealInsight(
+                    dishName = obj.optString("dishName", "Scanned Meal").take(90),
+                    estimatedCalories = obj.optLong("estimatedCalories", 450L).coerceIn(20L, 4000L),
+                    proteinGrams = obj.optLong("proteinGrams", 25L).coerceIn(0L, 300L),
+                    carbsGrams = obj.optLong("carbsGrams", 45L).coerceIn(0L, 500L),
+                    fatsGrams = obj.optLong("fatsGrams", 14L).coerceIn(0L, 250L),
+                    healthScore = obj.optInt("healthScore", 7).coerceIn(1, 10),
+                    coachTip = obj.optString("coachTip", "Pair with hydration and balanced fiber.").take(240)
+                )
+            )
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Meal photo scan timed out", e)
+            Result.failure(Exception("Meal scan timed out. Please try again."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Meal photo scan failed", e)
+            Result.failure(Exception(e.localizedMessage ?: "Could not analyze meal photo."))
         }
     }
 }

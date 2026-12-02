@@ -395,3 +395,14 @@ fun extractGoogleSheetId(input: String): String {
     return trimmed.takeIf { it.matches(Regex("^[a-zA-Z0-9_-]{10,128}$")) } ?: ""
 }
 
+data class ScannedMealInsight(
+    val dishName: String,
+    val estimatedCalories: Long,
+    val proteinGrams: Long,
+    val carbsGrams: Long,
+    val fatsGrams: Long,
+    val healthScore: Int,
+    val coachTip: String
+)
+
+

@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,8 +31,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.LocalDrink
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +57,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +65,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +79,7 @@ import com.example.data.model.AiTaskState
 import com.example.data.model.BodyProgressEntry
 import com.example.data.model.GymMember
 import com.example.data.model.NutritionPlan
+import com.example.data.model.ScannedMealInsight
 import com.example.data.model.UiState
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.StatusPill
@@ -75,6 +89,9 @@ import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.PerformanceTeal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -84,6 +101,7 @@ fun NutritionScreen(
     nutritionPlansState: UiState<List<NutritionPlan>>,
     progressState: UiState<List<BodyProgressEntry>>,
     nutritionGenState: AiTaskState<NutritionPlan>,
+    mealScanState: AiTaskState<ScannedMealInsight>,
     onGenerateNutritionPlan: (
         dietGoal: String,
         dietPreference: String,
@@ -95,8 +113,12 @@ fun NutritionScreen(
     onUpdateAdherence: (NutritionPlan, Long) -> Unit,
     onDeletePlan: (String) -> Unit,
     onLogBodyProgress: (BodyProgressEntry) -> Unit,
-    onDeleteBodyProgress: (String) -> Unit
+    onDeleteBodyProgress: (String) -> Unit,
+    onScanMealPhoto: (Bitmap, String) -> Unit,
+    onLogScannedMealToPlan: (NutritionPlan, ScannedMealInsight) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val members = (membersState as? UiState.Success)?.data.orEmpty()
     val plans = (nutritionPlansState as? UiState.Success)?.data.orEmpty()
     val progressEntries = (progressState as? UiState.Success)?.data.orEmpty()
@@ -108,6 +130,37 @@ fun NutritionScreen(
     var selectedActivity by remember { mutableStateOf("4-5x Training/Wk") }
     var weightKg by remember { mutableDoubleStateOf(74.0) }
     var selectedMember by remember { mutableStateOf<GymMember?>(null) }
+    var scannedMealBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var decodeError by remember { mutableStateOf<String?>(null) }
+
+    val mealPhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            decodeError = null
+            scope.launch {
+                val decoded = withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            val source = ImageDecoder.createSource(context.contentResolver, uri)
+                            ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                                decoder.isMutableRequired = true
+                            }
+                        } else {
+                            @Suppress("DEPRECATION")
+                            MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                        }
+                    }.getOrNull()
+                }
+                if (decoded != null) {
+                    scannedMealBitmap = decoded
+                    onScanMealPhoto(decoded, selectedGoal)
+                } else {
+                    decodeError = "Could not load selected photo. Try another image."
+                }
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SingleChoiceSegmentedButtonRow(
@@ -115,11 +168,11 @@ fun NutritionScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            listOf("Macro & Meals", "Body & Habits").forEachIndexed { idx, label ->
+            listOf("Macro & Meals", "AI Meal Scan", "Body & Habits").forEachIndexed { idx, label ->
                 SegmentedButton(
                     selected = selectedPortalTab == idx,
                     onClick = { selectedPortalTab = idx },
-                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = 2),
+                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = 3),
                     modifier = Modifier.testTag("portal_subtab_$idx")
                 ) {
                     Text(label, maxLines = 1)
@@ -127,12 +180,28 @@ fun NutritionScreen(
             }
         }
 
-        if (selectedPortalTab == 1) {
+        if (selectedPortalTab == 2) {
             BodyProgressPortalTab(
                 members = members,
                 progressEntries = progressEntries,
                 onLogBodyProgress = onLogBodyProgress,
                 onDeleteProgress = onDeleteBodyProgress
+            )
+        } else if (selectedPortalTab == 1) {
+            AiMealVisionScannerTab(
+                selectedGoal = selectedGoal,
+                onSelectGoal = { selectedGoal = it },
+                scannedBitmap = scannedMealBitmap,
+                decodeError = decodeError,
+                mealScanState = mealScanState,
+                activePlan = activePlan,
+                onPickPhoto = {
+                    mealPhotoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onReanalyzePhoto = { bmp -> onScanMealPhoto(bmp, selectedGoal) },
+                onLogScannedMealToPlan = onLogScannedMealToPlan
             )
         } else {
         LazyColumn(
@@ -591,5 +660,267 @@ private fun MacroRow(label: String, value: String, color: Color) {
             color = color,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AiMealVisionScannerTab(
+    selectedGoal: String,
+    onSelectGoal: (String) -> Unit,
+    scannedBitmap: Bitmap?,
+    decodeError: String?,
+    mealScanState: AiTaskState<ScannedMealInsight>,
+    activePlan: NutritionPlan?,
+    onPickPhoto: () -> Unit,
+    onReanalyzePhoto: (Bitmap) -> Unit,
+    onLogScannedMealToPlan: (NutritionPlan, ScannedMealInsight) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            StudioCard(accentBorderColor = ElectricCyan.copy(alpha = 0.55f)) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            StatusPill(label = "MULTIMODAL VISION AI", color = ElectricCyan)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "AI Meal & Calorie Scanner",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Pick any food or plate photo to instantly estimate calories, protein, carbs, fats & health score.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text("Goal Context", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Lean Muscle", "Fat Loss", "Athletic Fuel", "Recomposition").forEach { goal ->
+                            FilterChip(
+                                selected = selectedGoal == goal,
+                                onClick = { onSelectGoal(goal) },
+                                label = { Text(goal) }
+                            )
+                        }
+                    }
+
+                    if (scannedBitmap != null) {
+                        Image(
+                            bitmap = scannedBitmap.asImageBitmap(),
+                            contentDescription = "Selected meal photo for AI nutrition scan",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(200.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                        )
+                    } else {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CameraAlt,
+                                    contentDescription = null,
+                                    tint = ElectricCyan,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "No meal photo selected yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Uses Android Photo Picker • zero storage permission required",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    if (!decodeError.isNullOrBlank()) {
+                        Text(
+                            text = decodeError,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = CoralAlert
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onPickPhoto,
+                            enabled = mealScanState !is AiTaskState.Loading,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
+                                .testTag("pick_meal_photo_btn"),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            if (mealScanState is AiTaskState.Loading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Scanning...")
+                            } else {
+                                Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (scannedBitmap == null) "Pick Meal Photo" else "Pick Another")
+                            }
+                        }
+                        if (scannedBitmap != null && mealScanState !is AiTaskState.Loading) {
+                            FilledTonalButton(
+                                onClick = { onReanalyzePhoto(scannedBitmap) },
+                                modifier = Modifier
+                                    .height(52.dp)
+                                    .testTag("reanalyze_meal_btn"),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Re-Scan")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        when (mealScanState) {
+            is AiTaskState.Error -> {
+                item {
+                    StudioCard(accentBorderColor = CoralAlert) {
+                        Text(
+                            text = mealScanState.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = CoralAlert,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+            }
+            is AiTaskState.Success -> {
+                val insight = mealScanState.data
+                item {
+                    StudioCard(accentBorderColor = EmeraldSuccess.copy(alpha = 0.65f)) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = insight.dishName,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Goal fit: $selectedGoal",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                StatusPill(
+                                    label = "Score ${insight.healthScore}/10",
+                                    color = if (insight.healthScore >= 7) EmeraldSuccess else AmberPulse
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                MacroDonutChart(
+                                    protein = insight.proteinGrams,
+                                    carbs = insight.carbsGrams,
+                                    fats = insight.fatsGrams
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    MacroRow("Calories", "${insight.estimatedCalories} kcal", MaterialTheme.colorScheme.primary)
+                                    MacroRow("Protein", "${insight.proteinGrams}g", PerformanceTeal)
+                                    MacroRow("Carbs", "${insight.carbsGrams}g", ElectricCyan)
+                                    MacroRow("Healthy Fats", "${insight.fatsGrams}g", AmberPulse)
+                                }
+                            }
+
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "AI Coach Tip: ${insight.coachTip}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+
+                            if (activePlan != null) {
+                                Button(
+                                    onClick = { onLogScannedMealToPlan(activePlan, insight) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .testTag("add_scanned_meal_to_plan_btn"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Add to \"${activePlan.title}\"")
+                                }
+                            } else {
+                                Text(
+                                    text = "Create a meal plan in the Macro & Meals tab to save scanned dishes into your daily schedule.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            else -> Unit
+        }
     }
 }

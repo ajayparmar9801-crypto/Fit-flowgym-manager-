@@ -8,6 +8,7 @@ import com.example.data.model.AlertType
 import com.example.data.model.GymAccount
 import com.example.data.model.GymMember
 import com.example.data.model.GymNotification
+import com.example.data.model.MealItem
 import com.example.data.model.MemberStatus
 import com.example.data.model.NutritionPlan
 import com.example.data.model.PaymentMethod
@@ -857,6 +858,32 @@ class GymRepository(
                 mapOf(
                     "hydrationCurrentLiters" to hydrationLiters.coerceIn(0.0, 10.0),
                     "adherencePercent" to adherencePercent.coerceIn(0L, 100L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun appendScannedMealToPlan(
+        plan: NutritionPlan,
+        meal: MealItem
+    ): Result<Unit> {
+        var docPath = "users/unknown/nutritionPlans/${plan.id}"
+        return try {
+            val uid = requireUserId()
+            require(plan.id.isNotBlank())
+            val docRef = db.collection("users").document(uid).collection("nutritionPlans").document(plan.id)
+            docPath = docRef.path
+            val updatedMeals = (plan.meals + meal).takeLast(10).map { it.toMap() }
+            docRef.update(
+                mapOf(
+                    "meals" to updatedMeals,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()

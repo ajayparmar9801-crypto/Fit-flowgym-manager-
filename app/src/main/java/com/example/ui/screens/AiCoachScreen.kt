@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.speech.tts.TextToSpeech
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CheckCircle
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -46,8 +50,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -80,6 +87,7 @@ import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.PerformanceTeal
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -105,6 +113,7 @@ fun AiCoachScreen(
     onDeleteRoutine: (String) -> Unit,
     onSendChatMessage: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val members = (membersState as? UiState.Success)?.data.orEmpty()
     val savedRoutines = (routinesState as? UiState.Success)?.data.orEmpty()
 
@@ -118,12 +127,50 @@ fun AiCoachScreen(
     var chatInput by remember { mutableStateOf("") }
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Generator, 1 = Library, 2 = Coach Chat
 
-    // Live rest timer
+    // Hands-Free Voice Coach (Android TextToSpeech)
+    var voiceCoachEnabled by remember { mutableStateOf(false) }
+    var ttsReady by remember { mutableStateOf(false) }
+    var ttsInstance by remember { mutableStateOf<TextToSpeech?>(null) }
+
+    DisposableEffect(context) {
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(context.applicationContext) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                engine.language = Locale.US
+                ttsReady = true
+            }
+        }
+        ttsInstance = engine
+        onDispose {
+            ttsReady = false
+            engine.stop()
+            engine.shutdown()
+            ttsInstance = null
+        }
+    }
+
+    fun speakCue(text: String) {
+        if (ttsReady && text.isNotBlank()) {
+            ttsInstance?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ironpulse_coach_cue")
+        }
+    }
+
+    // Live rest timer with optional voice cues
     var restSecondsRemaining by remember { mutableIntStateOf(0) }
-    LaunchedEffect(restSecondsRemaining) {
+    var wasRestTimerActive by remember { mutableStateOf(false) }
+    LaunchedEffect(restSecondsRemaining, voiceCoachEnabled, ttsReady) {
         if (restSecondsRemaining > 0) {
+            wasRestTimerActive = true
+            if (voiceCoachEnabled && restSecondsRemaining in 1..3) {
+                speakCue(restSecondsRemaining.toString())
+            }
             delay(1000L)
             restSecondsRemaining -= 1
+        } else if (wasRestTimerActive) {
+            wasRestTimerActive = false
+            if (voiceCoachEnabled) {
+                speakCue("Rest complete. Start your next set!")
+            }
         }
     }
 
@@ -188,6 +235,55 @@ fun AiCoachScreen(
                         onClick = { activeTab = index },
                         label = { Text(label) },
                         modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Hands-Free Voice Coach Bar
+        item {
+            StudioCard(accentBorderColor = if (voiceCoachEnabled) PerformanceTeal else null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (voiceCoachEnabled) Icons.Filled.RecordVoiceOver else Icons.AutoMirrored.Filled.VolumeOff,
+                            contentDescription = "Hands-free voice coach",
+                            tint = if (voiceCoachEnabled) PerformanceTeal else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Column {
+                            Text(
+                                text = "Hands-Free Voice Coach",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Auto-speaks 3-2-1 rest countdown & workout briefings",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = voiceCoachEnabled,
+                        onCheckedChange = { enabled ->
+                            voiceCoachEnabled = enabled
+                            if (enabled) {
+                                speakCue("Voice coach enabled. Ready for your next set.")
+                            } else {
+                                ttsInstance?.stop()
+                            }
+                        },
+                        modifier = Modifier.testTag("voice_coach_switch")
                     )
                 }
             }
@@ -383,14 +479,32 @@ fun AiCoachScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Filled.Psychology, contentDescription = null, tint = ElectricCyan)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = "Live Coach Briefing",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = ElectricCyan
-                                    )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.Psychology, contentDescription = null, tint = ElectricCyan)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = "Live Coach Briefing",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = ElectricCyan
+                                        )
+                                    }
+                                    if (liveBriefingState is AiTaskState.Success) {
+                                        IconButton(
+                                            onClick = { speakCue(liveBriefingState.data) },
+                                            modifier = Modifier.testTag("speak_briefing_btn")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                                contentDescription = "Speak AI Coach briefing",
+                                                tint = ElectricCyan
+                                            )
+                                        }
+                                    }
                                 }
                                 Text(
                                     text = briefText,
