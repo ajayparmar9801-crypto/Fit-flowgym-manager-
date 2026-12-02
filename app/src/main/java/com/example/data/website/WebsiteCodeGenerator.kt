@@ -720,11 +720,10 @@ function doPost(e) {
     private fun buildVercelJson(): String = """
 {
   "${'$'}schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false,
-  "rewrites": [
-    { "source": "/", "destination": "/index.html" }
-  ],
   "headers": [
     {
       "source": "/(.*)",

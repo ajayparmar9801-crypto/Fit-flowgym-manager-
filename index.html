@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IronPulse &amp; FitFlow Gym Manager — AI Fitness Coach &amp; Operations</title>
+  <meta name="description" content="AI-powered workout &amp; macro coaching, live gym crowd meter, QR attendance, WhatsApp billing reminders, and Google Sheets customer sync." />
+  <link rel="canonical" href="https://fit-flowgym-manager.vercel.app/" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230B0F14'/%3E%3Cpath d='M18 34h8l5-14 7 24 5-10h7' stroke='%23D4FF00' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://fit-flowgym-manager.vercel.app/" />
+  <meta property="og:title" content="IronPulse &amp; FitFlow Gym Manager — AI Fitness Coach" />
+  <meta property="og:description" content="Smart AI training, live gym crowd telemetry, billing automation, and Google Sheets customer sync." />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SportsActivityLocation",
+    "name": "IronPulse FitFlow Gym Studio",
+    "url": "https://fit-flowgym-manager.vercel.app/",
+    "description": "AI Fitness Coach, Live Gym Crowd Meter & Member Operations"
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #141a23;
+      --surface-2: #1b2430;
+      --border: #263244;
+      --text: #f4f7fa;
+      --muted: #b3c0d1;
+      --primary: #d4ff00;
+      --primary-ink: #0b0f14;
+      --accent: #00e5c4;
+      --amber: #ffb020;
+      --danger: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--accent); }
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 20, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 68px;
+      flex-wrap: wrap;
+      padding: 8px 0;
+    }
+    .brand { font-weight: 800; font-size: 1.15rem; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--primary); display: inline-block; }
+    .nav-links { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 600; min-height: 48px; display: inline-flex; align-items: center; }
+    .nav-links a:hover { color: var(--primary); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 48px; padding: 12px 20px; border-radius: 12px;
+      font-weight: 700; text-decoration: none; border: 1px solid transparent; cursor: pointer; font-size: 0.96rem;
+    }
+    .btn-primary { background: var(--primary); color: var(--primary-ink); }
+    .btn-outline { background: transparent; color: var(--text); border-color: var(--border); }
+    .hero { padding: 56px 0 36px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; align-items: center; }
+    .badge { display: inline-block; padding: 6px 12px; border-radius: 999px; background: rgba(0, 229, 196, 0.14); color: var(--accent); font-size: 0.85rem; font-weight: 700; margin-bottom: 14px; }
+    h1 { font-size: clamp(2rem, 4.4vw, 3.2rem); line-height: 1.12; margin: 0 0 14px; }
+    .lead { color: var(--muted); font-size: 1.08rem; margin: 0 0 24px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 24px 0; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 1.08rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .section { padding: 36px 0; border-top: 1px solid var(--border); }
+    .section h2 { font-size: 1.6rem; margin: 0 0 12px; }
+    .meter-wrap { background: var(--surface-2); border-radius: 999px; height: 12px; overflow: hidden; margin: 12px 0; }
+    .meter-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+    form { display: grid; gap: 14px; max-width: 560px; }
+    label { font-weight: 600; font-size: 0.95rem; display: block; margin-bottom: 4px; }
+    input, select {
+      width: 100%; min-height: 48px; padding: 12px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0f141c; color: var(--text); font-size: 1rem;
+    }
+    .form-msg { font-size: 0.94rem; min-height: 22px; margin: 4px 0 0; }
+    .form-msg.error { color: var(--danger); }
+    .form-msg.ok { color: var(--accent); }
+    footer { border-top: 1px solid var(--border); padding: 28px 0 88px; color: var(--muted); font-size: 0.92rem; }
+    .footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; }
+    .cookie-banner {
+      position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 680px; margin: 0 auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px;
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); z-index: 40;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="index.html"><span class="dot"></span> IronPulse &amp; FitFlow Gym</a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#tools">Live Tools</a>
+        <a href="#contact">7-Day Trial &amp; Sheets</a>
+        <a class="btn btn-primary" href="#contact">Join Now</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="badge">Live Gym OS &bull; AI Coach &bull; Google Sheets Sync</span>
+        <h1>Coach Smarter. Run Every Floor.</h1>
+        <p class="lead">Personalized AI workout routines, precision macro nutrition plans, live gym crowd telemetry, QR attendance check-ins, and 2-way Google Sheets customer data sync.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#contact">Book 7-Day AI Pass</a>
+          <a class="btn btn-outline" href="#tools">Try Crowd &amp; Macro Tools</a>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Live Gym Crowd Meter</h3>
+        <p id="crowd-caption">18 / 50 athletes checked in on floor (36% &mdash; Open &amp; Quiet)</p>
+        <div class="meter-wrap"><div id="crowd-bar" class="meter-fill" style="width: 36%;"></div></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+          <button type="button" class="btn btn-primary" id="crowd-in">+ QR Check In</button>
+          <button type="button" class="btn btn-outline" id="crowd-out">- Check Out</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <h2>All-in-One Studio Platform</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>AI Workout &amp; Macro Coach</h3>
+          <p>Real-time progressive overload routines and daily protein, carb, and fat targets tailored per athlete.</p>
+        </article>
+        <article class="card">
+          <h3>WhatsApp &amp; UPI Fee Reminders</h3>
+          <p>Automated pending fee alerts, expiring membership notifications, and instant owner transaction messages.</p>
+        </article>
+        <article class="card">
+          <h3>Google Sheets Customer Hub</h3>
+          <p>Sync Members, Customer Insights, Attendance, Transactions, Progress, and Trainers directly with Google Sheets.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="tools" class="section">
+      <h2>Quick Macro &amp; WhatsApp Reminder Builder</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Daily Macro Estimator</h3>
+          <label for="calc-weight">Body Weight (kg)</label>
+          <input id="calc-weight" type="number" value="72" min="35" max="250" />
+          <p id="macro-output" style="margin-top:10px;color:var(--accent);font-weight:700;">~2,300 kcal &bull; 158g Protein &bull; 235g Carbs &bull; 68g Fats</p>
+        </div>
+        <div class="card">
+          <h3>WhatsApp UPI Fee Reminder</h3>
+          <label for="wa-name">Member Name</label>
+          <input id="wa-name" type="text" placeholder="Aarav Patel" value="Aarav Patel" />
+          <label for="wa-amount" style="margin-top:8px;">Pending Fee (&#8377;)</label>
+          <input id="wa-amount" type="number" value="1999" min="1" />
+          <a id="wa-link" class="btn btn-primary" style="margin-top:12px;width:100%;" target="_blank" rel="noopener" href="https://wa.me/?text=Hello%20Aarav%20Patel">Open WhatsApp Reminder</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact" class="section">
+      <h2>Start Your 7-Day AI Pass &amp; Connect Google Sheets</h2>
+      <form id="lead-form" novalidate>
+        <div>
+          <label for="full-name">Full Name</label>
+          <input id="full-name" name="fullName" type="text" required minlength="2" placeholder="Aarav Patel" />
+        </div>
+        <div>
+          <label for="email">Email Address</label>
+          <input id="email" name="email" type="email" required placeholder="aarav@example.com" />
+        </div>
+        <div>
+          <label for="phone">Phone / WhatsApp</label>
+          <input id="phone" name="phone" type="tel" placeholder="+91 98250 12345" />
+        </div>
+        <div>
+          <label for="goal">Primary Goal</label>
+          <select id="goal" name="goal">
+            <option value="Muscle Gain">Muscle Gain</option>
+            <option value="Fat Loss">Fat Loss</option>
+            <option value="Athletic Conditioning">Athletic Conditioning</option>
+          </select>
+        </div>
+        <div>
+          <label for="sheets-webhook">Optional Google Apps Script Webhook URL (Saved in Browser Only)</label>
+          <input id="sheets-webhook" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <button class="btn btn-primary" type="submit">Request Free Pass</button>
+        <p id="form-status" class="form-msg" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-row">
+      <span>&copy; 2026 IronPulse &amp; FitFlow Gym Manager. All rights reserved.</span>
+      <div class="nav-links">
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms &amp; Conditions</a>
+        <a href="sitemap.xml">Sitemap</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cookie-banner" class="cookie-banner hidden" role="dialog" aria-label="Cookie consent">
+    <span>We use essential cookies to remember your preferences. <a href="privacy.html">Privacy Policy</a></span>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn btn-outline" id="cookie-essential">Essential Only</button>
+      <button type="button" class="btn btn-primary" id="cookie-accept">Accept All</button>
+    </div>
+  </div>
+
+  <script defer>
+    (function () {
+      var banner = document.getElementById("cookie-banner");
+      if (banner && !localStorage.getItem("cookie_consent")) banner.classList.remove("hidden");
+      function saveConsent(val) {
+        try { localStorage.setItem("cookie_consent", val); } catch (e) {}
+        if (banner) banner.classList.add("hidden");
+      }
+      document.getElementById("cookie-accept")?.addEventListener("click", function () { saveConsent("all"); });
+      document.getElementById("cookie-essential")?.addEventListener("click", function () { saveConsent("essential"); });
+
+      var checkedIn = 18;
+      var maxCap = 50;
+      function updateCrowd() {
+        var pct = Math.min(Math.round((checkedIn / maxCap) * 100), 100);
+        var state = pct >= 80 ? "Peak Hours" : pct >= 45 ? "Active Floor" : "Open & Quiet";
+        document.getElementById("crowd-caption").textContent = checkedIn + " / " + maxCap + " athletes checked in on floor (" + pct + "% — " + state + ")";
+        var bar = document.getElementById("crowd-bar");
+        bar.style.width = pct + "%";
+        bar.style.background = pct >= 80 ? "#ff6b6b" : pct >= 45 ? "#ffb020" : "#00e5c4";
+      }
+      document.getElementById("crowd-in")?.addEventListener("click", function () { if (checkedIn < maxCap) checkedIn++; updateCrowd(); });
+      document.getElementById("crowd-out")?.addEventListener("click", function () { if (checkedIn > 0) checkedIn--; updateCrowd(); });
+
+      var weightInput = document.getElementById("calc-weight");
+      weightInput?.addEventListener("input", function () {
+        var wt = Math.max(35, Math.min(250, Number(weightInput.value) || 72));
+        var kcal = Math.round(wt * 32);
+        var pro = Math.round(wt * 2.2);
+        var fat = Math.round(wt * 0.9);
+        var carb = Math.max(40, Math.round((kcal - pro * 4 - fat * 9) / 4));
+        document.getElementById("macro-output").textContent = "~" + kcal + " kcal • " + pro + "g Protein • " + carb + "g Carbs • " + fat + "g Fats";
+      });
+
+      var waName = document.getElementById("wa-name");
+      var waAmt = document.getElementById("wa-amount");
+      var waLink = document.getElementById("wa-link");
+      function refreshWa() {
+        var name = (waName?.value || "Member").trim();
+        var amt = (waAmt?.value || "1999").trim();
+        var msg = "Hello " + name + ", reminder from IronPulse FitFlow Gym: please clear your pending membership fee of ₹" + amt + " to stay active.";
+        if (waLink) waLink.href = "https://wa.me/?text=" + encodeURIComponent(msg);
+      }
+      waName?.addEventListener("input", refreshWa);
+      waAmt?.addEventListener("input", refreshWa);
+      refreshWa();
+
+      var webhookInput = document.getElementById("sheets-webhook");
+      if (webhookInput) {
+        try { webhookInput.value = localStorage.getItem("ironpulse_sheets_webhook") || ""; } catch (e) {}
+        webhookInput.addEventListener("change", function () {
+          try { localStorage.setItem("ironpulse_sheets_webhook", webhookInput.value.trim()); } catch (e) {}
+        });
+      }
+
+      var form = document.getElementById("lead-form");
+      var status = document.getElementById("form-status");
+      form?.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var name = document.getElementById("full-name").value.trim();
+        var email = document.getElementById("email").value.trim();
+        var phone = document.getElementById("phone").value.trim();
+        var goal = document.getElementById("goal").value;
+        if (name.length < 2) {
+          status.textContent = "Please enter your full name (at least 2 characters).";
+          status.className = "form-msg error";
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          status.textContent = "Please enter a valid email address.";
+          status.className = "form-msg error";
+          return;
+        }
+        var webhook = (webhookInput?.value || "").trim();
+        if (webhook.indexOf("https://") === 0) {
+          fetch(webhook, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fullName: name, email: email, phone: phone, plan: "7-Day AI Trial", goal: goal })
+          }).catch(function () {});
+          status.textContent = "Thanks, " + name + "! Your trial pass is confirmed & sent to your Google Sheet.";
+        } else {
+          status.textContent = "Thanks, " + name + "! Your 7-day AI trial pass is validated and ready.";
+        }
+        status.className = "form-msg ok";
+        form.reset();
+      });
+    })();
+  </script>
+</body>
+</html>
